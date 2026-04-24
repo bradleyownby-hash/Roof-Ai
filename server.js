@@ -5,7 +5,7 @@ function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, x-jn-key, x-claude-key',
+    'Access-Control-Allow-Headers': 'Content-Type, x-jn-key, x-claude-key, x-jn-user',
     'Content-Type': 'application/json'
   };
 }
@@ -46,6 +46,7 @@ const server = http.createServer(async (req, res) => {
 
   const jnKey = req.headers['x-jn-key'] || '';
   const claudeKey = req.headers['x-claude-key'] || '';
+  const jnUser = req.headers['x-jn-user'] || 'estimator';
 
   let body = '';
   req.on('data', chunk => body += chunk);
@@ -59,14 +60,32 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // GET tasks from JobNimbus
+    // GET tasks assigned to user
     if (req.url === '/api/tasks' && req.method === 'GET') {
-      const r = await fetchJSON('https://app.jobnimbus.com/api1/tasks?limit=25&sort=-date_created', {
+      const r = await fetchJSON('https://app.jobnimbus.com/api1/tasks?limit=50&sort=-date_created', {
         method: 'GET',
         headers: { 'Authorization': 'Bearer ' + jnKey }
       });
-      res.writeHead(r.status, headers);
-      res.end(JSON.stringify(r.body));
+      
+      // Filter tasks assigned to the user
+      let tasks = r.body.results || [];
+      const userLower = jnUser.toLowerCase();
+      
+      tasks = tasks.filter(task => {
+        // Check assigned_to name
+        const assignedTo = (task.assigned_to_name || task.assigned_to || '').toLowerCase();
+        const members = JSON.stringify(task.members || []).toLowerCase();
+        const workers = JSON.stringify(task.workers || []).toLowerCase();
+        const tags = JSON.stringify(task.tags || []).toLowerCase();
+        
+        return assignedTo.includes(userLower) || 
+               members.includes(userLower) || 
+               workers.includes(userLower) ||
+               tags.includes(userLower);
+      });
+
+      res.writeHead(200, headers);
+      res.end(JSON.stringify({ results: tasks, count: tasks.length }));
       return;
     }
 
