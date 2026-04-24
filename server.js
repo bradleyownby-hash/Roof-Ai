@@ -59,7 +59,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // GET jobs
+    // GET tasks from JobNimbus
+    if (req.url === '/api/tasks' && req.method === 'GET') {
+      const r = await fetchJSON('https://app.jobnimbus.com/api1/tasks?limit=25&sort=-date_created', {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + jnKey }
+      });
+      res.writeHead(r.status, headers);
+      res.end(JSON.stringify(r.body));
+      return;
+    }
+
+    // GET jobs from JobNimbus
     if (req.url === '/api/jobs' && req.method === 'GET') {
       const r = await fetchJSON('https://app.jobnimbus.com/api1/jobs?limit=25&sort=-date_created', {
         method: 'GET',
@@ -70,7 +81,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // GET contacts
+    // GET contacts from JobNimbus
     if (req.url === '/api/contacts' && req.method === 'GET') {
       const r = await fetchJSON('https://app.jobnimbus.com/api1/contacts?limit=25&sort=-date_created', {
         method: 'GET',
@@ -81,7 +92,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // POST estimate
+    // POST estimate to JobNimbus
     if (req.url === '/api/estimates' && req.method === 'POST') {
       const r = await fetchJSON('https://app.jobnimbus.com/api1/estimates', {
         method: 'POST',
@@ -93,7 +104,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // AI measure
+    // AI measure via Claude vision
     if (req.url === '/api/measure' && req.method === 'POST') {
       const { imageUrl } = JSON.parse(body);
       const { buffer, type } = await fetchBuffer(imageUrl);
